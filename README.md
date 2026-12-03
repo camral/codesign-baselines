@@ -15,6 +15,13 @@ in the original papers.
 | FastTD3 + CMA-ES | FastTD3 controller with CMA-ES embodiment search | [`fasttd3_cmaes/`](fasttd3_cmaes/) |
 | LOKI | Latent embodiment clustering with cluster-specific Transformer PPO controllers | [`loki/`](loki/) |
 
+## Continuum manipulation
+
+The shared baseline factory provides [finite continuum search settings and normalized
+tendon routing](docs/continuum-search.md), including a 1 m backbone budget,
+0.1–50 MPa modulus range, and 500 N tendon limit. These settings belong to the
+baselines and are configurable through `--env-kwargs`.
+
 ## Installation
 
 The complete reusable stack uses one Python 3.12 environment and one dependency

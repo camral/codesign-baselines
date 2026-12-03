@@ -216,7 +216,7 @@ class FlatCodesignVecEnv:
     """Torch-facing adapter with flat designs and optional categorical logits."""
 
     def __init__(self, env, *, device: str, control_mode: str, seed: int, rejection_reward: float,
-                 mesh_bound_m: float | None = None):
+                 mesh_bound_m: float | None = None, design_codec=None):
         if control_mode not in ("native", "logits"):
             raise ValueError("control_mode must be 'native' or 'logits'")
         self.env = env
@@ -226,7 +226,9 @@ class FlatCodesignVecEnv:
         self.device = device
         self.seed = int(seed)
         self.rejection_reward = float(rejection_reward)
-        if hasattr(env.embodiment_space, "base_meshes"):
+        if design_codec is not None:
+            self.design_codec = design_codec
+        elif hasattr(env.embodiment_space, "base_meshes"):
             codec_kwargs = {} if mesh_bound_m is None else {"bound_m": mesh_bound_m}
             self.design_codec = MeshSpaceCodec(env.embodiment_space, **codec_kwargs)
         elif all(hasattr(env.embodiment_space, name)
@@ -655,6 +657,17 @@ def _pokemon_showdown_path():
 def make_baseline_vec(env_id: str, num_envs: int, *, device="cuda:0", seed=0,
                       is_eval_env=False, render_mode=None, control_mode="logits",
                       rejection_reward=None, mesh_bound_m=None, **cfg):
+    if env_id.startswith("ContinuumManipulation-"):
+        from envs.continuum_manipulation.config import Config
+        from .continuum_design import ContinuumFlatVecEnv, ContinuumSearchConfig
+        limits = ContinuumSearchConfig(**cfg.pop("continuum_search", {}))
+        config = limits.environment_config(cfg.pop("config", None) or Config())
+        raw, _ = make_vec(env_id, num_envs, device=device, config=config,
+                          is_eval_env=is_eval_env, render_mode=render_mode, **cfg)
+        reward = default_rejection_reward(env_id) if rejection_reward is None else rejection_reward
+        wrapped = ContinuumFlatVecEnv(raw, limits=limits, device=device,
+            control_mode=control_mode, seed=seed, rejection_reward=reward)
+        return wrapped, wrapped.base_embodiment.copy()
     if env_id.startswith(("BallCatcher-", "RotateInHand-Cube", "HandPickUp-")):
         raw, _ = make_vec(env_id, num_envs, device=device, seed=seed,
                              is_eval_env=is_eval_env, render_mode=render_mode, **cfg)
